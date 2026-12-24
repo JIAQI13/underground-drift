@@ -2,6 +2,9 @@ extends Node3D
 
 const Road := preload("res://world/road.gd")
 const Forest := preload("res://world/forest.gd")
+const Roadside := preload("res://world/roadside.gd")
+const Concept := preload("res://art/concept.gd")
+const LowBeam := preload("res://art/low_beam.gd")
 const Coupe := preload("res://art/coupe.gd")
 const Lens := preload("res://game/lens.gdshader")
 const Cockpit := preload("res://ui/cockpit.gd")
@@ -10,7 +13,8 @@ const Run := preload("res://game/run.gd")
 var camera := Camera3D.new()
 var lamps := Node3D.new()
 var rival := Coupe.new()
-var cabin := Cockpit.new()
+var cabin: Cockpit
+var concept: Concept
 var lens := ShaderMaterial.new()
 var _roll := 0.0
 var _pitch := 0.0
@@ -24,6 +28,12 @@ func build(route) -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("080e17")
+	var panorama := PanoramaSkyMaterial.new()
+	panorama.panorama = preload("res://art/scans/narrow_moonlit_road_1k.hdr")
+	panorama.energy_multiplier = 0.18
+	env.sky = Sky.new()
+	env.sky.sky_material = panorama
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("546483")
 	env.ambient_light_energy = 0.13
@@ -48,6 +58,9 @@ func build(route) -> void:
 	var forest := Forest.new()
 	add_child(forest)
 	forest.build(route)
+	var bank := Roadside.new()
+	add_child(bank)
+	bank.build(route)
 	add_child(rival)
 	for mesh in rival.find_children("*", "MeshInstance3D", true, false):
 		mesh.layers = 2
@@ -71,7 +84,13 @@ func build(route) -> void:
 	lens.set_shader_parameter("glass", ImageTexture.create_from_image(glass))
 	var plate := ColorRect.new()
 	plate.material = lens
-	add_overlay(cabin, 3)
+	if "--concept" in OS.get_cmdline_user_args():
+		concept = Concept.new()
+		lamps.add_child(concept)
+		concept.position = Vector3(-0.29, 0.145, 0.08)
+	else:
+		cabin = Cockpit.new()
+		add_overlay(cabin, 3)
 	add_overlay(plate, 4)
 
 func add_overlay(control: Control, z: int) -> void:
@@ -95,6 +114,8 @@ func _beam(parent: Node3D, pos: Vector3, yaw: float, dip: float, angle: float, r
 	beam.light_cull_mask = mask
 	beam.light_specular = 0.016 if mask == 2 else 0.21
 	beam.shadow_enabled = reach == 72
+	if beam.shadow_enabled:
+		beam.light_projector = LowBeam.make()
 	beam.shadow_blur = 1.8
 	parent.add_child(beam)
 
@@ -143,4 +164,7 @@ func pose(run: Run, dt: float) -> void:
 	lens.set_shader_parameter("velocity",v)
 	lens.set_shader_parameter("hit", _shake)
 	lens.set_shader_parameter("flare", flare)
-	cabin.feed(run.speed * 3.6,run.rpm,run.gear,run.steer,flare,-corner*0.74 - run.steer*0.29 + v*0.23*sin(run.elapsed*1.35),jounce*0.47 + nod*v*17.0 + _pitch*11.0)
+	if concept:
+		concept.feed(run, flare)
+	else:
+		cabin.feed(run.speed * 3.6,run.rpm,run.gear,run.steer,flare,-corner*0.74 - run.steer*0.29 + v*0.23*sin(run.elapsed*1.35),jounce*0.47 + nod*v*17.0 + _pitch*11.0)

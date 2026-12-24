@@ -21,4 +21,6 @@
 *.mp4 binary
 *.wav binary
 *.ogg binary
+*.glb binary
+*.hdr binary
 *.import -text
